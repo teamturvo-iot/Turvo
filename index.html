@@ -139,7 +139,7 @@ var tabs=["1. Live Dashboard","2. Zone Detail & Hardware","3. Alerts & Escalatio
 var rec={"Principal's Office":true,"Floor Supervisor":true,"Campus Security":true,"Event Organizer":false,"Library Head":true};
 function $(i){return document.getElementById(i)}
 function fmt(d){return d.toTimeString().slice(0,5)}
-function over(z){return z.db>z.lim}
+function over(z){  var i=Z.indexOf(z),lim=+($('tlim')?$('tlim').value:3),now=Date.now();  for(var k=0;k<4;k++){var s=since[i+'-'+k];if(s&&(now-s)/1000>=lim)return true}  return z.db>z.lim&&!liveMode(i)&&!since[i+'-0']&&!since[i+'-1']&&!since[i+'-2']&&!since[i+'-3']; }
 $("roles").innerHTML=roleN.map(function(r,i){return '<button class="role'+(i==role?' on':'')+'" data-i="'+i+'">'+r+'</button>'}).join("");
 $("roles").onclick=function(e){var i=e.target.dataset.i;if(i==null)return;role=+i;[].forEach.call($("roles").children,function(b,k){b.classList.toggle("on",k==role)});if(role==0){show(1)}render()};
 function drawNav(){$("nav").innerHTML=tabs.map(function(t,i){var n=Z.filter(over).length;return '<button class="'+(i==cur?'on':'')+'" data-i="'+i+'">'+t+(i==2&&n?'<span class="badge">'+n+'</span>':'')+'</button>'}).join("")}
@@ -282,5 +282,5 @@ var was={};
 setInterval(function(){Z.forEach(function(z,i){var tgt=z.base+(Math.sin(Date.now()/9000+i)*5);var pd=z.db;z.db+=(tgt-z.db)*.4+(Math.random()-.5)*3;if(liveMode(i)){var lv=liveMax(i);z.db=lv!=null?lv:pd}z.cr=0;z.h.shift();z.h.push([z.db,z.cr]);
  var o=over(z);if(o&&!was[z.n])log.push([fmt(new Date()),z.n,z.db,z.lim,1]);if(!o&&was[z.n]&&log.length){for(var k=log.length-1;k>=0;k--)if(log[k][1]==z.n){log[k][4]=0;break}}was[z.n]=o});
  if(cur!=3)render()},2000);
-$('tlim').oninput=function(){$('tl').textContent=this.value};setInterval(function(){if(cur==1)clusters(Z[sel])},500);var h=parseInt((location.hash.match(/tab(\d)/)||[0,1])[1])-1;show(h>=0&&h<5?h:0);$("rad").oninput.call($("rad"));
+$('tlim').oninput=function(){$('tl').textContent=this.value}; setInterval(function(){  var now=Date.now();  Z.forEach(function(z,i){cvals(z,i).forEach(function(d,k){var key=i+'-'+k;if(d!=null&&d>z.lim)since[key]=since[key]||now;else delete since[key]})});  if(cur==1)clusters(Z[sel]);  if(cur==0){banner();cards()}  if(cur==2)alerts();  drawNav(); },500); var h=parseInt((location.hash.match(/tab(\d)/)||[0,1])[1])-1;show(h>=0&&h<5?h:0);$("rad").oninput.call($("rad"));
 </script></body></html>
