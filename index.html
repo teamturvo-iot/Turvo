@@ -165,7 +165,7 @@ $("chips").onclick=function(e){var i=e.target.dataset.i;if(i!=null){sel=+i;detai
 $("rad").oninput=function(){var v=+this.value;$("dv").textContent=v+" m";$("dial").style.setProperty("--rot",(v/90*270-135)+"deg")};
 var since={};
 var QN=[["Cluster A","Front-left corner"],["Cluster B","Front-right corner"],["Cluster C","Back-left corner"],["Cluster D","Back-right corner"]],QP=[[11,11],[89,11],[11,89],[89,89]];
-var LIVE={},NODES=[],MQTT_BASE="turvo/teamof6/";
+var LIVE={},NODES=[],MQTT_BASE="turvo/doortosite/";
 try{NODES=JSON.parse(localStorage.getItem('turvo-nodes-v2')||'[]')}catch(e){NODES=[]}
 if(!NODES.length){NODES=[{host:"sensor1",z:0,k:4,off:0},{host:"sensor2",z:0,k:5,off:0}]}
 function saveN(){try{localStorage.setItem('turvo-nodes-v2',JSON.stringify(NODES))}catch(e){}}
