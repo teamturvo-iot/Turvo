@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TURVO – Noise &amp; Crowd Control</title>
+<script>document.write('<scr'+'ipt src="//unpkg.com'+'/mqtt/dist/mqtt.min.js"></scr'+'ipt>');</script>
 <style>
 :root{color-scheme:dark;--bg:#070d1f;--card:#0e1731;--card2:#131f42;--line:#22325f;--tx:#e6ecff;--mut:#8b9acb;--cy:#22d3ee;--bl:#3b82f6;--pu:#8b5cf6;--gr:#22c55e;--rd:#ef4444;--am:#f59e0b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -77,7 +78,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 <header>
  <div class="logo"><div class="mark">T</div><div><b>TURVO</b> <span class="pill">NOISE · CROWD · CONTROL</span><div class="sub">Smart Noise &amp; Crowd Alert System — Privacy by Design (No Audio Stored)</div></div></div>
  <div class="roles" id="roles"></div>
- <div><span class="pill g">● IoT Simulator: ACTIVE</span> <span class="pill" id="stn">1 Station Active</span></div>
+  <div><span class="pill g" id="mqttst">● Cloud MQTT: Connecting…</span> <span class="pill" id="stn">1 Station Active</span></div>
 </header>
 <nav id="nav"></nav>
 <main>
@@ -164,27 +165,65 @@ $("chips").onclick=function(e){var i=e.target.dataset.i;if(i!=null){sel=+i;detai
 $("rad").oninput=function(){var v=+this.value;$("dv").textContent=v+" m";$("dial").style.setProperty("--rot",(v/90*270-135)+"deg")};
 var since={};
 var QN=[["Cluster A","Front-left corner"],["Cluster B","Front-right corner"],["Cluster C","Back-left corner"],["Cluster D","Back-right corner"]],QP=[[11,11],[89,11],[11,89],[89,89]];
-var LIVE={},BUSY={},NODES=[],SECURE=location.protocol=='https:';
-try{NODES=JSON.parse(localStorage.getItem('turvo-nodes')||'[]')}catch(e){NODES=[]}
-function saveN(){try{localStorage.setItem('turvo-nodes',JSON.stringify(NODES))}catch(e){}}
+var LIVE={},NODES=[],MQTT_BASE="turvo/advait048/";
+try{NODES=JSON.parse(localStorage.getItem('turvo-nodes-v2')||'[]')}catch(e){NODES=[]}
+if(!NODES.length){NODES=[{host:"sensor1",z:0,k:4,off:0}]}
+function saveN(){try{localStorage.setItem('turvo-nodes-v2',JSON.stringify(NODES))}catch(e){}}
 function fresh(r){return !!r&&Date.now()-r.ts<4000}
 function liveMode(i){return NODES.some(function(n){return n.z==i})}
 function liveMax(i){var m=null;for(var k=0;k<4;k++){var r=LIVE[i+'-'+k];if(fresh(r)&&(m==null||r.db>m))m=r.db}return m}
-function pollNodes(){if(SECURE)return;NODES.forEach(function(n){if(BUSY[n.host])return;BUSY[n.host]=1;var c=new AbortController(),tm=setTimeout(function(){c.abort()},1500);
- fetch('http://'+n.host+'/data',{cache:'no-store',signal:c.signal}).then(function(r){return r.json()}).then(function(d){if(typeof d.db=='number')LIVE[n.z+'-'+n.k]={db:d.db+(+n.off||0),ts:Date.now()}}).catch(function(){}).then(function(){clearTimeout(tm);BUSY[n.host]=0})})}
-function drawNodes(){$('nodes').innerHTML=NODES.map(function(n,j){return '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><div><b>'+n.host+'</b><div class="sub">'+Z[n.z].n+' · '+QN[n.k][0]+' ('+QN[n.k][1]+')</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill" id="ns'+j+'">…</span><label class="sub">calibration <input type="text" value="'+(n.off||0)+'" data-o="'+j+'" style="width:58px"> dB</label><button class="btn" data-r="'+j+'">Remove</button></div></div>'}).join('')||'<p class="m" style="margin-top:10px">No sensors added yet. All zones use simulated data.</p>'}
-function updNodes(){NODES.forEach(function(n,j){var e=$('ns'+j),r=LIVE[n.z+'-'+n.k];if(!e)return;var f=fresh(r);e.className='pill '+(f?'g':'r');e.textContent=f?'● LIVE '+r.db.toFixed(1)+' dB':(SECURE?'Not available here':'Offline')})}
-function buildLive(){$('livecard').innerHTML='<h3>Live Sensors · ESP32-C3 + INMP441</h3><p class="m">Add each ESP32 node by its IP address, then pick the zone and the corner it is installed in. That corner on the classroom map then shows the real microphone reading instead of simulated data.</p>'+(SECURE?'<div class="ralert w" style="margin-bottom:10px">⚠ This hosted page cannot reach devices on your network. Open the downloaded <b>turvo-live.html</b> on your computer to use live sensors.</div>':'')
- +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="nh" placeholder="ESP32 IP, e.g. 192.168.1.50" style="flex:1;min-width:170px"><select id="nz">'+Z.map(function(z,i){return '<option value="'+i+'">'+z.n+'</option>'}).join('')+'</select><select id="nk">'+QN.map(function(q,k){return '<option value="'+k+'">'+q[0]+' · '+q[1]+'</option>'}).join('')+'</select><button class="btn pri" id="na">Add sensor</button></div><div id="nodes"></div>';drawNodes()}
+
+var mqHost = 'broker.' + 'hivemq.com';
+var mqClient = mqtt.connect('wss://' + mqHost + ':8884/mqtt');
+mqClient.on('connect',function(){
+ $('mqttst').className='pill g';$('mqttst').textContent='● Cloud MQTT: LIVE';
+ mqClient.subscribe(MQTT_BASE+'#');
+});
+mqClient.on('offline',function(){$('mqttst').className='pill r';$('mqttst').textContent='● Cloud MQTT: Reconnecting…'});
+mqClient.on('message',function(topic,msg){
+ try{
+  var d=JSON.parse(msg.toString());
+  var id=topic.replace(MQTT_BASE,'').split('/').pop();
+  NODES.forEach(function(n){
+   if(n.host===id){
+    var off=+n.off||0,now=Date.now();
+    if(n.k==4){
+     var l=(typeof d.left=='number')?d.left:d.db;
+     var r=(typeof d.right=='number')?d.right:d.db;
+     if(typeof l=='number')LIVE[n.z+'-0']={db:l+off,ts:now};
+     if(typeof r=='number')LIVE[n.z+'-1']={db:r+off,ts:now};
+    }else if(typeof d.db=='number'){
+     LIVE[n.z+'-'+n.k]={db:d.db+off,ts:now};
+    }
+   }
+  });
+ }catch(e){}
+});
+
+function cornerLabel(k){return k==4?'Stereo · Left (A) + Right (B)':QN[k][0]+' · '+QN[k][1]}
+function drawNodes(){$('nodes').innerHTML=NODES.map(function(n,j){return '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><div><b>'+n.host+'</b><div class="sub">'+Z[n.z].n+' · '+cornerLabel(n.k)+'</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill" id="ns'+j+'">…</span><label class="sub">calibration <input type="text" value="'+(n.off||0)+'" data-o="'+j+'" style="width:58px"> dB</label><button class="btn" data-r="'+j+'">Remove</button></div></div>'}).join('')||'<p class="m" style="margin-top:10px">No sensors added yet. All zones use simulated data.</p>'}
+function updNodes(){NODES.forEach(function(n,j){var e=$('ns'+j);if(!e)return;
+ if(n.k==4){
+  var r0=LIVE[n.z+'-0'],r1=LIVE[n.z+'-1'],f=fresh(r0)&&fresh(r1);
+  e.className='pill '+(f?'g':'r');
+  e.textContent=f?'● LIVE L:'+r0.db.toFixed(1)+' / R:'+r1.db.toFixed(1)+' dB':'Waiting for ESP32…';
+ }else{
+  var r=LIVE[n.z+'-'+n.k],f=fresh(r);
+  e.className='pill '+(f?'g':'r');
+  e.textContent=f?'● LIVE '+r.db.toFixed(1)+' dB':'Waiting for ESP32…';
+ }})}
+function buildLive(){$('livecard').innerHTML='<h3>Live Sensors · ESP32-C3 + INMP441 (Cloud Sync)</h3><p class="m">Enter your ESP32 Sensor ID (default: <b>sensor1</b>), pick the zone and corner. Works live on both mobile phones and computers.</p>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="nh" placeholder="Sensor ID, e.g. sensor1" style="flex:1;min-width:170px"><select id="nz">'+Z.map(function(z,i){return '<option value="'+i+'">'+z.n+'</option>'}).join('')+'</select><select id="nk"><option value="4">Stereo · Cluster A (Left) + Cluster B (Right)</option>'+QN.map(function(q,k){return '<option value="'+k+'">'+q[0]+' · '+q[1]+'</option>'}).join('')+'</select><button class="btn pri" id="na">Add sensor</button></div><div id="nodes"></div>';drawNodes()}
 function cvals(z,i){var t=Date.now()/7000,lm=liveMode(i);return QN.map(function(n,k){if(lm){var r=LIVE[i+'-'+k];return fresh(r)?r.db:null}return z.db+Math.sin(t+k*1.7+i*2.3)*6-2})}
 function srcTxt(i){var v=cvals(Z[i],i),m=-1e9,k=-1;v.forEach(function(d,j){if(d!=null&&d>m){m=d;k=j}});return k<0?'live sensor offline':QN[k][1].toUpperCase()+' ('+QN[k][0]+') · '+m.toFixed(1)+' dB'}
 function buildRoom(){var h="";for(var k=0;k<4;k++){h+='<div class="q" id="q'+k+'"><div class="desks"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ql" id="ql'+k+'"></div><div class="qb"><div class="qv" id="qv'+k+'">--</div><div class="qs" id="qs'+k+'"></div></div></div>'}
  h+='<div class="src" id="src"><i></i><i></i><b></b></div>';$("rgrid").innerHTML=h}
 buildRoom();buildLive();
-$('livecard').onclick=function(e){var t=e.target;if(t.id=='na'){var h=$('nh').value.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');if(!/^[\w.\-]+(:\d+)?$/.test(h)){$('nh').style.borderColor='#ef4444';return}$('nh').style.borderColor='';NODES.push({host:h,z:+$('nz').value,k:+$('nk').value,off:0});saveN();$('nh').value='';drawNodes();pollNodes()}
- if(t.dataset.r!=null){var x=NODES.splice(+t.dataset.r,1)[0];if(x)delete LIVE[x.z+'-'+x.k];saveN();drawNodes()}};
+$('livecard').onclick=function(e){var t=e.target;if(t.id=='na'){var h=$('nh').value.trim().replace(/[^a-zA-Z0-9_-]/g,'');if(!h){$('nh').style.borderColor='#ef4444';return}$('nh').style.borderColor='';NODES.push({host:h,z:+$('nz').value,k:+$('nk').value,off:0});saveN();$('nh').value='';drawNodes()}
+ if(t.dataset.r!=null){var x=NODES.splice(+t.dataset.r,1)[0];if(x){if(x.k==4){delete LIVE[x.z+'-0'];delete LIVE[x.z+'-1']}else delete LIVE[x.z+'-'+x.k]}saveN();drawNodes()}};
 $('livecard').onchange=function(e){var j=e.target.dataset.o;if(j!=null&&NODES[j]){NODES[j].off=parseFloat(e.target.value)||0;saveN()}};
-setInterval(function(){pollNodes();updNodes()},500);
+setInterval(updNodes,500);
+
 function clusters(z){var now=Date.now(),lim=+$('tlim').value,v=cvals(z,sel),lm=liveMode(sel),pw=v.map(function(d){return d==null?0:Math.pow(10,d/10)}),sum=pw.reduce(function(a,b){return a+b},0)||1,red=[],warn=[],nl=0;
  v.forEach(function(d,k){var key=sel+'-'+k,q=$('q'+k);
   $('ql'+k).innerHTML=QN[k][0]+' · '+QN[k][1]+(d!=null&&lm?' <b style="color:#86efac">● LIVE</b>':'');
