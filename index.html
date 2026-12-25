@@ -134,7 +134,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 <script>
 var Z=[
  {n:"Classroom",loc:"Main Block . 2nd floor . A building",lim:68,base:0,type:"Event"}]
-Z.forEach(function(z,i){z.db=0;z.cr=0;z.h=[];z.on=true;for(var k=0;k<60;k++)z.h.push([0,0]);});
+Z.forEach(function(z,i){var sl=localStorage.getItem('turvo-lim-'+i);if(sl)z.lim=+sl;z.db=0;z.cr=0;z.h=[];z.on=true;for(var k=0;k<60;k++)z.h.push([0,0]);});
 var tabs=["1. Live Dashboard","2. Zone Detail & Hardware","3. Alerts & Escalation","4. Zone Settings","5. History & Reports"],roleN=["Pocket Unit","Admin","Authority","Viewer"],role=2,cur=0,sel=0,log=[],ack={};
 var rec={"Principal's Office":true,"Floor Supervisor":true,"Campus Security":true,"Event Organizer":false,"Library Head":true};
 function $(i){return document.getElementById(i)}
@@ -272,7 +272,7 @@ function settings(){$("settings").innerHTML=Z.map(function(z,i){return '<div cla
  +'<p class="m" style="margin-top:10px">Noise limit: <b id="l'+i+'">'+z.lim+'</b> dB (range 40–90)</p><input type="range" min="40" max="90" value="'+z.lim+'" data-i="'+i+'">'
  +'<p class="m" style="margin-top:10px">Zone type</p><select data-t="'+i+'">'+["General","Silent","Event","Public","Construction"].map(function(t){return '<option'+(t==z.type?' selected':'')+'>'+t+'</option>'}).join("")+'</select></div>'}).join("");
  $("rec").innerHTML=Object.keys(rec).map(function(k){return '<button class="chip'+(rec[k]?' on':'')+'" data-k="'+k+'">'+k+'</button>'}).join("")}
-$("settings").oninput=function(e){var i=e.target.dataset.i;if(i!=null){Z[i].lim=+e.target.value;$("l"+i).textContent=e.target.value}};
+ $("settings").oninput=function(e){var i=e.target.dataset.i;if(i!=null){Z[i].lim=+e.target.value;$("l"+i).textContent=e.target.value;try{localStorage.setItem('turvo-lim-'+i,e.target.value)}catch(err){}}};
 $("settings").onchange=function(e){var i=e.target.dataset.t;if(i!=null)Z[i].type=e.target.value};
 $("rec").onclick=function(e){var k=e.target.dataset.k;if(k){rec[k]=!rec[k];e.target.classList.toggle("on")}};
 function hist(){$("hist").innerHTML=log.slice(-12).reverse().map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2].toFixed(1)+' dB</td><td>'+r[3]+' dB</td><td><span class="pill '+(r[4]?'a':'g')+'">'+(r[4]?'Escalated':'Resolved')+'</span></td></tr>'}).join("")||'<tr><td colspan="5">No incidents yet.</td></tr>';$("s1").textContent=log.length}
